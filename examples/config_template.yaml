@@ -26,7 +26,14 @@ data_outputs:
   #
   # plot_dir: "E:/work_local_backup/h5madness/temp"
   # export_csv_path: "E:/some/local/path/processed_csv.csv"
-  # export_ot_h5: "E:/some/local/path/processed_h5.h5"
+  # export_ot_h5_path: "E:/some/local/path/processed_h5.h5"
+  # export_ot_h5: false        # Skip the OpenTof state file (it stores all spectra, so it is large)
+
+  # --- RAW OUTPUT ---
+  # Ignore zeros and calibrations, and write the fitted peak areas (ions/s) to
+  # Tofware-style _p.h5 files instead of a quantified CSV.
+  # raw_output: true
+  # processed_dir: "E:/some/local/path"   # Default: a "Processed" folder next to the raw data
 
 # ------------------------------------------------------------------------------
 # Core Workflow Hyper-Parameters

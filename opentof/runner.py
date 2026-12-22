@@ -25,6 +25,7 @@ from pathlib import Path
 from typing import Dict, Any, Optional, Callable
 from contextlib import contextmanager
 
+import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
 import opentof as ot
@@ -122,6 +123,10 @@ class PipelineRunner:
         plot_flag = outputs.get("save_plots", True)
         default_show_plot = outputs.get("show_plot_flag", False)
 
+        # Raw output mode: skip zeros/cals entirely and write the fitted peak areas
+        # to Tofware-style _p.h5 files instead of a quantified CSV.
+        raw_output = outputs.get("raw_output", False)
+
         with headless_plotting(enabled=not default_show_plot):
             try:
                 # 1. Initialize Deployment
@@ -131,7 +136,10 @@ class PipelineRunner:
                     directory=inputs["directory_path"],
                     pattern=inputs.get("pattern", "*.h5"),
                     chunk_size=inputs.get("chunk_size", 1000),
-                    plot_dir=outputs.get("plot_dir")
+                    plot_dir=outputs.get("plot_dir"),
+                    # Raw output creates _p.h5 files, so by default don't read earlier
+                    # ones back in as if they were settings for this run.
+                    auto_import=inputs.get("auto_import", not raw_output)
                 )
                 self.run_summary["step_times"]["init"] = time.time() - step_start
 
@@ -251,56 +259,19 @@ class PipelineRunner:
                 self.run_summary["step_times"]["peak_fitting"] = time.time() - step_start
 
                 # 9. Quantification & Export
-                self._notify("Quantifying Signals and Exporting Data", 0.95)
                 step_start = time.time()
-                q_cfg = wf.get("quantification", {})
-                tank_concs = q_cfg.get("calibration_tank_concentrations", {})
-                default_conc = q_cfg.get("default_tank_conc", 1000.0)
-
-                export_df = pd.DataFrame({
-                    "timestamp": self.deployment.timestamps,
-                    "std_acq_data": self.deployment.standard_acquisition_data.astype(int),
-                    "cycling_table": self.deployment.cycling_status['type'].astype(int),
-                })
-
-                for peak in target_peak_list:
-                    area_col = f"{peak}_area"
-                    if area_col not in self.deployment.peak_data.columns:
-                        logging.warning(f"Peak area column '{area_col}' missing from fit results. Skipping.")
-                        continue
-
-                    compound_ions_s = self.deployment.peak_data[area_col]
-                    cal_conc = tank_concs.get(peak, default_conc)
-
-                    ppb_bc, _, _, _ = ot.quantify_signal(
-                        peak_area_array=compound_ions_s,
-                        cycling_dict=self.deployment.cycling_status,
-                        cal_tank_conc=cal_conc,
-                        zero_flow=q_cfg.get("zero_flow", 250),
-                        cal_flow=q_cfg.get("cal_flow", 5),
-                        mode=q_cfg.get("interp_mode", "interp"),
-                        plot_flag=False
-                    )
-                    export_df[f"{peak}_ppb"] = ppb_bc
-
-                # --- EXPORT PATH RESOLUTION ---
-                # 1. Resolve CSV Output Path
-                csv_out_raw = outputs.get("export_csv_path")
-                if csv_out_raw:
-                    csv_out = Path(csv_out_raw)
+                if raw_output:
+                    self._notify("Exporting Uncalibrated Data (_p.h5)", 0.95)
+                    self._export_raw(outputs)
                 else:
-                    csv_out = base_output_dir / "quantified_data.csv"
-                
-                csv_out.parent.mkdir(parents=True, exist_ok=True)
-                export_df.to_csv(csv_out, index=False)
-                self.run_summary["export_paths"]["csv"] = str(csv_out)
-                logging.info(f"✓ Quantified CSV exported to: {csv_out}")
+                    self._notify("Quantifying Signals and Exporting Data", 0.95)
+                    self._export_quantified(outputs, wf, target_peak_list, base_output_dir)
 
-                # 2. Resolve OpenTof State HDF5 Output Path (.h5 using OT driver)
-                # Enabled by default if set to True or if explicit path provided
-                export_ot_h5 = outputs.get("export_ot_h5", True)  # Defaults to True
+                # Resolve OpenTof State HDF5 Output Path (.h5 using OT driver)
+                # Enabled by default, except in raw output mode, where it has to be
+                # requested: it stores all spectra, so it is large.
+                export_ot_h5 = outputs.get("export_ot_h5", not raw_output)
                 ot_h5_raw = outputs.get("export_ot_h5_path")
-                
                 if export_ot_h5:
                     if ot_h5_raw:
                         ot_h5_out = Path(ot_h5_raw)
@@ -328,6 +299,85 @@ class PipelineRunner:
                 self.run_summary["errors"].append(str(e))
                 logging.error(f"Pipeline failed: {e}", exc_info=True)
                 raise e
+
+    def _export_raw(self, outputs: Dict[str, Any]):
+        """
+        Write uncalibrated peak areas to Tofware-style ``_p.h5`` files.
+
+        The files go into a ``Processed`` folder, either next to the raw data (default)
+        or inside ``data_outputs: processed_dir``. No zeros or calibrations are applied.
+        """
+        processed_dir = outputs.get("processed_dir")
+        self.deployment.export_to_h5(processed_dir, driver="P")
+
+        # Record where each file went, following the naming used by the "P" export
+        paths = []
+        for h5 in self.deployment._file_handles.values():
+            src = Path(h5.filename)
+            parent = Path(processed_dir) if processed_dir else src.parent
+            paths.append(str(parent / "Processed" / f"{src.stem}_p.h5"))
+        self.run_summary["export_paths"]["processed_h5"] = paths
+
+    def _export_quantified(self, outputs: Dict[str, Any], wf: Dict[str, Any],
+                           target_peak_list: list, base_output_dir: Path):
+        """Apply zeros and calibrations, then write the concentrations to a CSV file."""
+        q_cfg = wf.get("quantification", {})
+        tank_concs = q_cfg.get("calibration_tank_concentrations", {})
+        default_conc = q_cfg.get("default_tank_conc", 1000.0)
+
+        # Optional: name columns "<peak>_uncalibrated" instead of "<peak>_ppb" when no
+        # calibration was available. Off by default so existing CSV readers keep working.
+        label_uncalibrated = outputs.get("label_uncalibrated", False)
+        uncalibrated = []
+
+        export_df = pd.DataFrame({
+            "timestamp": self.deployment.timestamps,
+            "std_acq_data": self.deployment.standard_acquisition_data.astype(int),
+            "cycling_table": self.deployment.cycling_status['type'].astype(int),
+        })
+
+        for peak in target_peak_list:
+            area_col = f"{peak}_area"
+            if area_col not in self.deployment.peak_data.columns:
+                logging.warning(f"Peak area column '{area_col}' missing from fit results. Skipping.")
+                continue
+
+            compound_ions_s = self.deployment.peak_data[area_col]
+            cal_conc = tank_concs.get(peak, default_conc)
+
+            ppb_bc, sens_axis, _, _ = ot.quantify_signal(
+                peak_area_array=compound_ions_s,
+                cycling_dict=self.deployment.cycling_status,
+                cal_tank_conc=cal_conc,
+                zero_flow=q_cfg.get("zero_flow", 250),
+                cal_flow=q_cfg.get("cal_flow", 5),
+                mode=q_cfg.get("interp_mode", "interp"),
+                plot_flag=False
+            )
+
+            # Without a usable calibration, quantify_signal falls back to a sensitivity
+            # of exactly 1.0, so the values are still peak areas and not ppb.
+            if np.all(np.asarray(sens_axis) == 1.0):
+                uncalibrated.append(peak)
+            suffix = "uncalibrated" if label_uncalibrated and peak in uncalibrated else "ppb"
+            export_df[f"{peak}_{suffix}"] = ppb_bc
+
+        self.run_summary["uncalibrated_peaks"] = uncalibrated
+        if uncalibrated:
+            logging.warning(f"No usable calibration for: {', '.join(map(str, uncalibrated))}. "
+                            "These values are NOT in ppb.")
+
+        # Resolve CSV Output Path
+        csv_out_raw = outputs.get("export_csv_path")
+        if csv_out_raw:
+            csv_out = Path(csv_out_raw)
+        else:
+            csv_out = base_output_dir / "quantified_data.csv"
+        
+        csv_out.parent.mkdir(parents=True, exist_ok=True)
+        export_df.to_csv(csv_out, index=False)
+        self.run_summary["export_paths"]["csv"] = str(csv_out)
+        logging.info(f"✓ Quantified CSV exported to: {csv_out}")
 
 
 def run_do_it(config_path: str) -> ot.Deployment:

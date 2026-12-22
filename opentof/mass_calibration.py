@@ -2186,6 +2186,14 @@ def define_reference_spectrum(calibration_results,
             valid_mask_idx = (valid_interval_idx >= 0) & (valid_interval_idx < len(local_interval_departure))
             local_sip_dep_series[valid_mask_idx] = local_interval_departure[valid_interval_idx[valid_mask_idx]]
 
+        elif 'sip_dep' in methods_weights_dict:
+            # Drift between intervals needs at least two intervals, which a short file may
+            # not have. Choose the window with the remaining criteria instead of failing.
+            print("Only one mass calibration interval: choosing the reference window without 'sip_dep'.")
+            methods_weights_dict = {k: v for k, v in methods_weights_dict.items() if k != 'sip_dep'}
+            if not methods_weights_dict:
+                methods_weights_dict = {'std': 0.4, 'zero': 0.6}
+
         # 3. Select optimal reference window
         rs_mask, start, end, metrics_dict = reference_spectrum_window(
             timestamps, 

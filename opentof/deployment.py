@@ -247,7 +247,7 @@ class Deployment:
     @classmethod
     def from_directory(cls, directory, pattern="*.h5", chunk_size=1000, 
                        segment_profiles=None, reagent_ion=None,
-                       plot_dir=None)-> Deployment:
+                       plot_dir=None, auto_import=True)-> Deployment:
         """
         Construct a Deployment object from a chronological sequence of .h5 files in a directory.
 
@@ -271,6 +271,11 @@ class Deployment:
             Name of the primary reagent ion selected for segment slicing (e.g., ``"I-"``).
         plot_dir : str or pathlib.Path or None, default=None
             Directory path for exported diagnostic plots and summary files.
+        auto_import : bool, default=True
+            If True, import Tofware ``_IF.h5`` / ``_p.h5`` files found with the raw data.
+            Set to False when `pattern` selects only some of the files in the directory:
+            the import reads *every* Tofware file there, including those that belong to
+            other raw files.
 
         Returns
         -------
@@ -384,6 +389,9 @@ class Deployment:
         # Step 6: Populate cycling status flags
         print("Step 6/6: Populating deployment.cycling_status")
         obj.build_cycling_status()
+
+        if not auto_import:
+            return obj
         
         # Auto-seek and import existing Tofware processing files (_IF.h5 and _p.h5) if present
         try:
