@@ -1,0 +1,2 @@
+# Windows batch files only work reliably with Windows line endings, also in downloaded .zip files
+*.bat text eol=crlf
