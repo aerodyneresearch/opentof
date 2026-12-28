@@ -1,5 +1,10 @@
 # Installation
 
+**Only want to process files automatically on Windows?** Download and extract the repository and
+double-click `Start AutoOpenTof.bat`. It installs everything and opens a start panel, see
+the
+[tutorial on automatic processing](../user-guide/automatic-processing.md).
+
 **OpenTof** is a Python module that (like most Python modules) relies on code that has already been written by others to run.
 
 Luckily we can install opentof through pypi to take care of these dependancies for us!

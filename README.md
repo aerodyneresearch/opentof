@@ -16,6 +16,7 @@ See our installation guide: [installation](docs/getting-started/installation.md)
 
 - Overview of OpenTof's basic usage: [quickstart](docs/getting-started/quickstart.md)
 - A more in-depth overview of the primary `Deployment` class: [deployment](../opentof_repo/docs/)
+- Process new files automatically and watch the results: [tutorial](docs/user-guide/automatic-processing.md)
 - Example jupyter notebook for PTR-TOF data: [demo_PTR.ipynb](examples/demo_PTR.ipynb)
 - More documentation coming soon!
 

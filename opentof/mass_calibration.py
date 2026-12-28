@@ -48,7 +48,9 @@ def _mode5_fwd(m, p1, p2, p3): return (-p2 + np.sqrt(p2**2 - 4 * p1 * (p3 - m)))
 # --- Inverse Functions m(i) ---
 def _mode0_inv(i, p1, p2): return ((i - p2) / p1)**2
 def _mode1_inv(i, p1, p2): return (p1 / (i - p2))**2
-def _mode2_inv(i, p1, p2, p3): return ((i - p2) / p1)**(1 / p3)
+# If p2 is positive, the first samples lie before m/z 0. A negative number to the power of 1/p3
+# is undefined (NaN), so those samples are set to m/z 0.
+def _mode2_inv(i, p1, p2, p3): return np.maximum((i - p2) / p1, 0)**(1 / p3)
 def _mode5_inv(i, p1, p2, p3): return p1 * i**2 + p2 * i + p3
 
 def _numerical_inverse(i_arr, forward_func, params, m_min=1, m_max=2000, steps=10000):

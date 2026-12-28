@@ -693,7 +693,7 @@ Within `Deployment.peak_list` the peak "centers" are populated by `ot.return_mas
 
 ### Deployment.FFI_constrained
 
-This is the first of two "Full Fitting and Integration" (FFI) functions available as a high-level wrapper function. The purpose of this function is to fit/integrate the peak areas within `Deployment.tofdata_subtracted` (note: baseline subtraction is performed) in order to populate `Deployment.peak_data` with the ions/s timeseries data across each writebuf index and every peak within `Deployment.peak_list`. Isotope signals are subtracted out at the time of fit (through a recreated signal axis) and are reallocated to the parent ion peak.
+This is the first of two "Full Fitting and Integration" (FFI) functions available as a high-level wrapper function. The purpose of this function is to fit/integrate the peak areas within `Deployment.tofdata_subtracted` (note: baseline subtraction is performed) in order to populate `Deployment.peak_data` with the ions/s timeseries data across each writebuf index and every peak within `Deployment.peak_list`. Isotope signals are subtracted out at the time of fit (through a recreated signal axis) and are reallocated to the parent ion peak. Pass `isotope_reallocation=False` to skip the reallocation and keep the area of the fitted (monoisotopic) peak only.
 
 Because fits are fully constrained, only the amplitude of a selected peak within the peak list is allowed to vary in this function. Fits are optimized via a Non-Negative Least Squares procedure (`SciPy.optimize` `nnls`) first constructing a basis matrix and optimizing the amplitudes of this basis matrix to best fit a chunk of mass spectra at multiple times simultaniously.
 

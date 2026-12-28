@@ -43,6 +43,7 @@ workflow_settings:
   # 1. Mass Calibration
   mass_calibration:
     averaging_interval: 300           # Time window in seconds for interval averaging
+    # search_range: 46                # Full width (samples) searched for each calibrant; default 1/1000 of the spectrum
     auto_reject: true                # Automatically identify and reject poor calibrants
     auto_reject_threshold: 25.0       # Max 90th percentile error in ppm before auto-reject
     second_pass_custom_shape: true    # Re-run calibration using custom peak shape
@@ -87,6 +88,7 @@ workflow_settings:
   peak_fitting:
     fitting_mode: "constrained"       # Options: "constrained" or "unconstrained"
     peak_type: "custom"               # Options: "custom", "pseudo_voigt", "gaussian", "lorentzian"
+    # isotope_reallocation: true      # Add the signal of an ion's isotopes to its peak area (Tofware: "Reallocate isotope signal")
     peak_list:
       - "CH4SH+"                      # Methanethiol
       - "C2H3NH+"                     # Acetonitrile

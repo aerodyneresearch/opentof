@@ -158,11 +158,16 @@ class PipelineRunner:
                 step_start = time.time()
                 mc_cfg = wf.get("mass_calibration", {})
                 show_mc = mc_cfg.get("show_plot_flag", default_show_plot)
+                # Full width (in samples) of the window searched for each calibrant peak. The
+                # tallest peak in it is used, so it must not reach a taller neighboring peak.
+                # None keeps opentof's default (1/1000 of the spectrum length).
+                search_range = mc_cfg.get("search_range")
                 self.deployment.mass_calibration(
                     calibrants=calibrant_dict,
                     averaging_interval=mc_cfg.get("averaging_interval", 300),
                     auto_reject=mc_cfg.get("auto_reject", True),
                     auto_reject_threshold=mc_cfg.get("auto_reject_threshold", 25.0),
+                    search_range=search_range,
                     interval_auto_reject=mc_cfg.get("interval_auto_reject", False),
                     interval_auto_reject_threshold=mc_cfg.get("interval_auto_reject_threshold", 100.0),
                     interval_max_rejects=mc_cfg.get("interval_max_rejects", 5),
@@ -235,6 +240,7 @@ class PipelineRunner:
                         averaging_interval=mc_cfg.get("averaging_interval", 300),
                         auto_reject=mc_cfg.get("auto_reject", True),
                         auto_reject_threshold=mc_cfg.get("second_pass_auto_reject_threshold", 10.0),
+                        search_range=search_range,
                         peak_type='custom',
                         custom_shape=self.deployment.custom_peak_shape,
                         plot_flag=plot_flag,
@@ -251,11 +257,18 @@ class PipelineRunner:
 
                 fitting_mode = pf_cfg.get("fitting_mode", "constrained")
                 peak_type = pf_cfg.get("peak_type", "custom")
+                # True: each area includes the signal of the ion's own isotopes.
+                # False: area of the fitted (monoisotopic) peak only.
+                isotope_reallocation = pf_cfg.get("isotope_reallocation", True)
 
                 if fitting_mode == "constrained":
-                    self.deployment.FFI_constrained(peak_type=peak_type)
+                    self.deployment.FFI_constrained(
+                        peak_type=peak_type, isotope_reallocation=isotope_reallocation
+                    )
                 else:
-                    self.deployment.FFI_unconstrained(peak_type=peak_type)
+                    self.deployment.FFI_unconstrained(
+                        peak_type=peak_type, isotope_reallocation=isotope_reallocation
+                    )
                 self.run_summary["step_times"]["peak_fitting"] = time.time() - step_start
 
                 # 9. Quantification & Export

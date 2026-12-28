@@ -2540,13 +2540,14 @@ class Deployment:
                           noise_level=None, 
                           noise_std_mult=10.0,
                           use_diagnostic_overrides=True,
-                          verbose=True, tol=1e-4, **kwargs) -> Deployment:
+                          verbose=True, tol=1e-4, 
+                          isotope_reallocation=True, **kwargs) -> Deployment:
         """
         Execute parallel unconstrained peak fitting and integration across all dataset spectra.
 
         Solves for peak amplitudes, mass centers (m/z), and FWHM widths simultaneously using 
         non-linear least squares optimization across all target peaks in `self.peak_list`. 
-        Applies automated isotope abundance reallocation scaling to fitted peak areas and 
+        Applies isotope abundance reallocation scaling to fitted peak areas (optional) and 
         stores the resulting wide-format DataFrame in `self.peak_data`.
 
         Parameters
@@ -2558,6 +2559,11 @@ class Deployment:
             If ``None``, noise_level is estimated downstream
         verbose : bool, default=True
             If ``True``, prints progress bars and diagnostic status updates.
+        isotope_reallocation : bool, default=True
+            If ``True``, each peak area is scaled up to include the signal of the ion's own 
+            isotopes, so it represents the whole compound. If ``False``, the area is that of the 
+            fitted (monoisotopic) peak only. Isotope signals are subtracted from the peaks they 
+            overlap with in both cases. Same as "Reallocate isotope signal" in Tofware.
         **kwargs : dict
             Additional keyword arguments passed to :func:`full_fitting_integration_unconstrained` 
             (e.g., `nm_search_range`, `max_iter`, `tol`).
@@ -2633,26 +2639,35 @@ class Deployment:
             **kwargs
         )
 
-        # Scale monoisotopic peak areas to account for total molecular isotopic abundance
-        result_df = self._apply_isotope_reallocation(result_df)
+        # Scale monoisotopic peak areas to account for total molecular isotopic abundance.
+        # Optional, because results are only comparable to other data (e.g. from Tofware)
+        # if both were processed with the same choice.
+        if isotope_reallocation:
+            result_df = self._apply_isotope_reallocation(result_df)
 
         self.peak_data = self._sync_peak_data_metadata(result_df)
         return self
     
     # TODO: progress bar is nonlinear!!
-    def FFI_constrained(self, peak_type='gaussian', verbose=True, **kwargs) -> Deployment:
+    def FFI_constrained(self, peak_type='gaussian', verbose=True, 
+                        isotope_reallocation=True, **kwargs) -> Deployment:
         """
         Execute parallel fully constrained peak fitting and integration across all dataset spectra.
 
         Holds target peak mass centers (m/z) and widths (FWHM) fixed at theoretical values 
         while solving for peak height amplitudes using Non-Negative Least Squares (NNLS). 
-        Applies automated isotope abundance reallocation scaling to fitted peak areas and 
+        Applies isotope abundance reallocation scaling to fitted peak areas (optional) and 
         stores the resulting wide-format DataFrame in `self.peak_data`.
 
         Parameters
         ----------
         peak_type : {'pseudo_voigt', 'gaussian', 'lorentzian', 'custom'}, default='pseudo_voigt'
             Model line shape identifier passed to the fitting backend.
+        isotope_reallocation : bool, default=True
+            If ``True``, each peak area is scaled up to include the signal of the ion's own 
+            isotopes, so it represents the whole compound. If ``False``, the area is that of the 
+            fitted (monoisotopic) peak only. Isotope signals are subtracted from the peaks they 
+            overlap with in both cases. Same as "Reallocate isotope signal" in Tofware.
         **kwargs : dict
             Additional keyword arguments passed to :func:`full_fitting_integration_constrained` 
             (e.g., `nm_search_range`, `verbose`).
@@ -2712,8 +2727,11 @@ class Deployment:
             **kwargs
         )
 
-        # Scale monoisotopic peak areas to account for total molecular isotopic abundance
-        result_df = self._apply_isotope_reallocation(result_df)
+        # Scale monoisotopic peak areas to account for total molecular isotopic abundance.
+        # Optional, because results are only comparable to other data (e.g. from Tofware)
+        # if both were processed with the same choice.
+        if isotope_reallocation:
+            result_df = self._apply_isotope_reallocation(result_df)
 
         self.peak_data = self._sync_peak_data_metadata(result_df)
         return self
@@ -5118,8 +5136,9 @@ class Deployment:
 
         Iterates through active file handles, constructs Tofware-compliant HDF5 groups 
         (`FullSpectra`, `PeakData`, `TimingData`), populates `PeakTable` structured arrays, 
-        maps fitted peak amplitudes from `self.peak_data` into 4D matrix arrays 
+        maps fitted peak areas from `self.peak_data` into 4D matrix arrays 
         (`writes`, `bufs`, `segments`, `peaks`), and saves processed files to a `Processed/` subfolder.
+        The areas are converted from ions/s to ions per extraction, the unit that Tofware expects.
 
         Parameters
         ----------
@@ -5260,6 +5279,9 @@ class Deployment:
 
                 pd_grp.create_dataset("PeakTable", data=peak_table_data)
 
+                # Number of TOF extractions per second (TofPeriod is in ns)
+                extractions_per_second = 1e9 / float(self._get_scalar_attr(h5_src["TimingData"], "TofPeriod"))
+
                 # Pre-allocate 4D PeakData intensity matrix (writes, bufs, segments, peaks)
                 peak_data_matrix = np.zeros((actual_writes, actual_bufs, nbr_segments, nbr_peaks), dtype=np.float32)
 
@@ -5275,12 +5297,16 @@ class Deployment:
                     for p_idx, p_name in enumerate(peak_names):
                         col_name = f"{p_name}_area"
                         if col_name in file_df.columns:
-                            intensities = file_df[col_name].values
+                            # Tofware expects ions per extraction in PeakData, OpenTof uses ions/s
+                            intensities = file_df[col_name].values / extractions_per_second
                             flat_array = np.zeros(actual_writes * actual_bufs, dtype=np.float32)
                             flat_array[file_sort_indices] = intensities
                             peak_data_matrix[:, :, 0, p_idx] = flat_array.reshape((actual_writes, actual_bufs))
                 
-                pd_grp.create_dataset("PeakData", data=peak_data_matrix)
+                dset_pd = pd_grp.create_dataset("PeakData", data=peak_data_matrix)
+                # Tofware always assumes this unit. It is stored for _import_p and other programs,
+                # because earlier versions of OpenTof wrote ions/s without saying so.
+                dset_pd.attrs["Signal Unit"] = b"ions per extraction"
 
                 # Construct TimingData HDF5 group
                 td_grp = h5_out.create_group("TimingData")
@@ -5750,12 +5776,51 @@ class Deployment:
         print("OpenTof Deployment file import completed successfully.")
         return self
 
+    @classmethod
+    def _p_file_to_ions_per_second(cls, h5):
+        """
+        Private helper returning the factor that converts `PeakData` of a _p.h5 file to ions/s.
+
+        Tofware stores ions per extraction and no unit. OpenTof stores the same with the unit in 
+        the attribute "Signal Unit". Files from earlier versions of OpenTof have no unit either, 
+        but contain ions/s. They are recognized by two attributes that Tofware writes differently.
+
+        Parameters
+        ----------
+        h5 : h5py.File
+            Open processed (_p.h5) file.
+
+        Returns
+        -------
+        factor : float
+            Number to multiply the values in `PeakData/PeakData` with.
+        """
+        def as_text(value):
+            value = np.ravel(value)[0]
+            return value.decode('utf-8', 'replace') if isinstance(value, bytes) else str(value)
+
+        unit = as_text(h5["PeakData/PeakData"].attrs.get("Signal Unit", ""))
+        if not unit:
+            # Tofware writes the full path of the raw file (Igor style, "D:folder:file.h5") and its 
+            # own version number; earlier versions of OpenTof only the file name and version 1.0
+            data_file = as_text(h5.attrs.get("TofwareDataFileRef", ":"))
+            version = float(np.ravel(h5["PeakData"].attrs.get("hS_kVersion", 0))[0])
+            old_opentof = ":" not in data_file and version == 1.0
+            unit = "ions per second" if old_opentof else "ions per extraction"
+
+        if unit == "ions per second":
+            return 1.0
+        if unit == "ions per extraction":
+            return 1e9 / float(cls._get_scalar_attr(h5["TimingData"], "TofPeriod"))
+        raise ValueError(f"Unknown unit of PeakData in {h5.filename}: {unit}")
+
     def _import_p(self, path_obj):
         """
         Private helper to import Tofware Processed (_p.h5) result files.
 
         Discovers `_p.h5` files in target paths or `Processed/` subfolders, extracts compound 
         labels and integration limits from `PeakTable` arrays, flattens 4D `PeakData` matrices, 
+        converts them to ions/s, 
         re-creates absolute datetime timestamps from FILETIME headers, sorts writebufs chronologically, 
         and merges results into `self.peak_data`.
 
@@ -5810,6 +5875,8 @@ class Deployment:
                         pd_matrix = h5["PeakData"]["PeakData"][:]
                         writes, bufs, segs, npeaks = pd_matrix.shape
                         flat_intensities = pd_matrix[:, :, 0, :].reshape(writes * bufs, npeaks)
+                        # OpenTof works in ions/s, Tofware's files contain ions per extraction
+                        flat_intensities = flat_intensities * self._p_file_to_ions_per_second(h5)
                         
                         # Process acquisition timing arrays and calculate pandas DatetimeIndex
                         if "TimingData" in h5 and "BufTimes" in h5["TimingData"] and "AcquisitionTimeZero" in h5["TimingData"].attrs:
