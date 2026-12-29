@@ -10,7 +10,7 @@ rem
 rem To start over, delete the folder .venv_panel. Nothing else is changed.
 rem ============================================================================
 setlocal
-title AutoOpenTof
+title OpenTof-NRT
 set "ROOT=%~dp0"
 set "ENV=%ROOT%.venv_panel"
 set "ENVPY=%ENV%\Scripts\python.exe"
@@ -89,20 +89,20 @@ rem --- Problems ---------------------------------------------------------------
 echo.
 echo  The other OpenTof files were not found next to this file.
 echo  If you downloaded a .zip file, right-click it, choose "Extract All...", and
-echo  then double-click "Start AutoOpenTof.bat" in the extracted folder.
+echo  then double-click "Start OpenTof-NRT.bat" in the extracted folder.
 goto stop
 
 :no_python
 echo.
 echo  Please install Python 3.12 or newer from https://www.python.org/downloads/
-echo  and then double-click "Start AutoOpenTof.bat" again.
+echo  and then double-click "Start OpenTof-NRT.bat" again.
 goto stop
 
 :failed
 echo.
 echo  The installation did not work. The reason should be in the messages above.
 echo  Often it is a missing internet connection. To try again, double-click
-echo  "Start AutoOpenTof.bat" again.
+echo  "Start OpenTof-NRT.bat" again.
 goto stop
 
 :stop

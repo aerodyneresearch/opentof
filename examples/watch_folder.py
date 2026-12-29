@@ -1,5 +1,5 @@
 """
-AutoOpenTof Folder Watcher
+OpenTof-NRT Folder Watcher
 --------------------------
 Watches a folder and processes every new raw .h5 file with the OpenTof DO-IT
 workflow, using the settings from a normal DO-IT configuration YAML file.

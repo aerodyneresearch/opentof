@@ -1,7 +1,7 @@
 # Installation
 
 **Only want to process files automatically on Windows?** Download and extract the repository and
-double-click `Start AutoOpenTof.bat`. It installs everything and opens a start panel, see
+double-click `Start OpenTof-NRT.bat`. It installs everything and opens a start panel, see
 the
 [tutorial on automatic processing](../user-guide/automatic-processing.md).
 

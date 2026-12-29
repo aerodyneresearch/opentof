@@ -1,5 +1,5 @@
 """
-AutoOpenTof Start Panel
+OpenTof-NRT Start Panel
 -----------------------
 A small window to choose the options for the folder watcher (watch_folder.py) and the
 live viewer (live_view.py) and to start them:
@@ -7,7 +7,7 @@ live viewer (live_view.py) and to start them:
     python examples/start_panel.py
     python examples/start_panel.py --config my_config.yaml
 
-On Windows, "Start AutoOpenTof.bat" in the main folder does this with a double-click. It also
+On Windows, "Start OpenTof-NRT.bat" in the main folder does this with a double-click. It also
 installs everything the first time.
 
 The watcher opens in its own console window, where it prints its messages. The panel can be
@@ -75,7 +75,7 @@ LISTED = "ions listed in the configuration file"
 RUN_WATCHER = """
 import ctypes, runpy, sys, traceback
 ctypes.windll.kernel32.SetConsoleCtrlHandler(None, False)
-ctypes.windll.kernel32.SetConsoleTitleW("AutoOpenTof Watcher")
+ctypes.windll.kernel32.SetConsoleTitleW("OpenTof-NRT Watcher")
 sys.argv = sys.argv[1:]
 try:
     runpy.run_path(sys.argv[0], run_name="__main__")
@@ -197,7 +197,7 @@ def change_setting(path, keys, value):
 class StartPanel:
     def __init__(self, root, config=None):
         self.root = root
-        root.title("AutoOpenTof Start Panel")
+        root.title("OpenTof-NRT (near real time) - Start Panel")
         root.resizable(True, False)  # wider for long paths; the height follows from the contents
 
         self.watchers = {}      # config path -> process of a watcher started from this panel
@@ -521,19 +521,19 @@ class StartPanel:
         if not chosen or Path(chosen) == current:
             return
         if facts[label].endswith(LISTED) and not messagebox.askokcancel(
-                "AutoOpenTof Start Panel", f"The configuration file contains a list of ions "
+                "OpenTof-NRT Start Panel", f"The configuration file contains a list of ions "
                 f"({facts[label].split()[0]}) for this setting. The list will be replaced by the "
                 "file you selected. Continue?", icon="warning"):
             return
         try:
             change_setting(path, keys, chosen)
         except (OSError, ValueError, yaml.YAMLError) as e:
-            messagebox.showerror("AutoOpenTof Start Panel", f"The configuration file was not changed: {e}\n\n"
+            messagebox.showerror("OpenTof-NRT Start Panel", f"The configuration file was not changed: {e}\n\n"
                                  "Please use \"Edit\" to change this setting.")
             return
         self.refresh()
         if self.watcher_status()[0]:
-            messagebox.showinfo("AutoOpenTof Start Panel", "Saved. The watcher that is running still uses "
+            messagebox.showinfo("OpenTof-NRT Start Panel", "Saved. The watcher that is running still uses "
                                 "the previous setting. Stop and start it again to use the "
                                 "new one.")
 
@@ -543,14 +543,14 @@ class StartPanel:
         try:
             subprocess.Popen([opener, str(self.config_path())])
         except OSError as e:
-            messagebox.showerror("AutoOpenTof Start Panel", f"Could not open an editor: {e}")
+            messagebox.showerror("OpenTof-NRT Start Panel", f"Could not open an editor: {e}")
 
     def start_watcher(self):
         self.refresh()  # the situation may have changed since the last look
         if self.watcher_button.instate(["disabled"]):
             return
         if (self.overwrite.get() and "--overwrite" in self.watcher_args() and not messagebox.askokcancel(
-                "AutoOpenTof Start Panel", "Existing _p.h5 files of the processed recordings will be "
+                "OpenTof-NRT Start Panel", "Existing _p.h5 files of the processed recordings will be "
                 "replaced, including ones written by Tofware. Continue?", icon="warning")):
             return
         if WINDOWS:
@@ -569,7 +569,7 @@ class StartPanel:
         when, current = "now", self.read_note("heartbeat")
         if current:
             finish = messagebox.askyesnocancel(
-                "AutoOpenTof Start Panel", f"{current} is being processed. Finish this file before "
+                "OpenTof-NRT Start Panel", f"{current} is being processed. Finish this file before "
                 "stopping?\n\nYes: stop when this file is finished\n"
                 "No: stop right away; the file is processed again after the next start")
             if finish is None:
@@ -581,7 +581,7 @@ class StartPanel:
         try:
             (self.work_dir() / "stop").write_text(when, encoding="utf-8")
         except OSError as e:
-            messagebox.showerror("AutoOpenTof Start Panel", f"Could not stop the watcher: {e}\n\n"
+            messagebox.showerror("OpenTof-NRT Start Panel", f"Could not stop the watcher: {e}\n\n"
                                  "Press Ctrl+C in its window instead.")
         self.refresh()
 
@@ -613,7 +613,7 @@ class StartPanel:
             text = errors.read().decode("utf-8", "replace").strip()
             errors.close()
             if process.returncode != 0:
-                messagebox.showerror("AutoOpenTof Start Panel",
+                messagebox.showerror("OpenTof-NRT Start Panel",
                                      "The viewer stopped with an error:\n\n" + text[-1500:])
 
     # --- Remembering the choices ------------------------------------------------
@@ -659,7 +659,7 @@ def main():
     root = tk.Tk()
     # Started with a double-click there is no console, and errors would go unnoticed
     root.report_callback_exception = lambda *error: messagebox.showerror(
-        "AutoOpenTof Start Panel", "Unexpected error:\n\n" + "".join(traceback.format_exception(*error))[-1500:])
+        "OpenTof-NRT Start Panel", "Unexpected error:\n\n" + "".join(traceback.format_exception(*error))[-1500:])
     StartPanel(root, args.config)
     root.mainloop()
 

@@ -1,18 +1,24 @@
-# Tutorial: processing new files automatically
+# Tutorial: processing new files automatically (OpenTof-NRT)
 
 This tutorial shows how to let OpenTof process new files by itself while an instrument is measuring,
-and how to look at the results as they come in. Two programs work together:
+and how to look at the results as they come in. This part of OpenTof is called **OpenTof-NRT**, for
+"near real time". Two programs work together:
 
 - The **watcher** looks for new raw `.h5` files in a folder and processes each one as soon as it is
   finished.
 - The **viewer** is a window that plots the results and updates by itself.
+
+**How soon you see the results depends on the length of your files.** A file is only processed when its
+recording is finished, which then usually takes a few minutes. If the instrument writes a new file every
+two hours, the first data of a file appear after a little more than two hours. Shorter files give
+faster updates.
 
 Both use the same **configuration file**, which contains the folder to watch and all processing
 settings. There are three ways to start them. They do the same thing, so choose the one you like:
 
 | | Way to start | Good for |
 |---|---|---|
-| [A](#a-double-click) | Double-click `Start AutoOpenTof.bat` | Everyone. No knowledge of Python needed (Windows only) |
+| [A](#a-double-click) | Double-click `Start OpenTof-NRT.bat` | Everyone. No knowledge of Python needed (Windows only) |
 | [B](#b-start-panel-from-powershell) | Start panel from PowerShell | You already use a Python environment, but like to choose the options in a window |
 | [C](#c-watcher-and-viewer-directly) | Watcher and viewer directly | Experienced users, and starting them from your own scripts |
 
@@ -20,7 +26,7 @@ settings. There are three ways to start them. They do the same thing, so choose 
 
 ### 1. Get OpenTof
 Download the repository as a .zip file and **extract it**, or clone it with git. This tutorial assumes
-that it is in `C:\OpenTof\opentof`. This is the folder that contains `Start AutoOpenTof.bat`,
+that it is in `C:\OpenTof\opentof`. This is the folder that contains `Start OpenTof-NRT.bat`,
 `pyproject.toml` and the folder `examples`.
 
 ### 2. Make a configuration file
@@ -69,7 +75,7 @@ list, for example `C3H7O+` and not `C3H6OH+`. For peaks that are not listed, `de
 lists these peaks when it starts.
 
 ## A. Double-click
-1. Double-click `Start AutoOpenTof.bat` in the OpenTof folder.
+1. Double-click `Start OpenTof-NRT.bat` in the OpenTof folder.
     - If Windows shows "Windows protected your PC", click "More info" and "Run anyway". The warning
       appears because the file was downloaded from the internet.
     - **The first time**, a black window opens and installs everything that is needed. This takes a few
@@ -107,7 +113,7 @@ path or command does not fit, make the window wider.
 ## B. Start panel from PowerShell
 
 ### Set up the environment (only once)
-If you have used `Start AutoOpenTof.bat` before, there already is an environment in the folder
+If you have used `Start OpenTof-NRT.bat` before, there already is an environment in the folder
 `.venv_panel` that you can use. Skip this step, and write `.venv_panel` instead of `.venv` below.
 
 Otherwise, open PowerShell and create one (Python 3.12 or newer is needed):
@@ -265,4 +271,4 @@ All functions are described in
 | Peak areas differ from Tofware | Use the same setting for isotope reallocation in both programs, see [Comparing with Tofware](runner.md#comparing-with-tofware-isotope-reallocation). `mode: "standard"` under `peak_width` can also bring the results closer |
 | `python` or `py` is not found | Install Python from [python.org](https://www.python.org/downloads/), then open a new PowerShell window |
 | `No module named ...` | The environment is not active. The line in PowerShell must begin with `(.venv)` |
-| `Start AutoOpenTof.bat` does not work any more | Delete the folder `.venv_panel` and double-click the file again |
+| `Start OpenTof-NRT.bat` does not work any more | Delete the folder `.venv_panel` and double-click the file again |

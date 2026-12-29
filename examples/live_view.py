@@ -1,5 +1,5 @@
 """
-AutoOpenTof Live Viewer
+OpenTof-NRT Live Viewer
 -----------------------
 Shows the results of examples/watch_folder.py in a window that updates by itself.
 Start it with the same configuration file as the watcher:
@@ -618,7 +618,7 @@ class MassCalWindow:
 
     def __init__(self, root):
         self.window = tk.Toplevel(root)
-        self.window.title("AutoOpenTof Live Viewer - Mass calibration")
+        self.window.title("OpenTof-NRT Live Viewer - Mass calibration")
         self.window.geometry("1100x750")
         self.text = ttk.Label(self.window, padding=(8, 6), wraplength=1050, justify="left")
         self.text.pack(side="bottom", fill="x")
@@ -757,7 +757,7 @@ class FileWindow:
         self.root = root
         self.infos = []
         self.window = tk.Toplevel(root)
-        self.window.title(f"AutoOpenTof Live Viewer - {self.title}")
+        self.window.title(f"OpenTof-NRT Live Viewer - {self.title}")
         self.window.geometry("1000x600")
         self.text = ttk.Label(self.window, padding=(8, 6), wraplength=960, justify="left")
         self.text.pack(side="bottom", fill="x")
@@ -989,7 +989,7 @@ class LiveView:
         self.sets_path = config_path.with_name(f"{config_path.stem}_peak_sets.json")
         self.sets = {}
 
-        root.title(f"AutoOpenTof Live Viewer - {config_path.name}")
+        root.title(f"OpenTof-NRT Live Viewer - {config_path.name}")
         root.geometry("1200x750")
         self.build_window()
         try:
@@ -1313,7 +1313,7 @@ class LiveView:
             tmp.write_text(json.dumps(sets, indent=2, ensure_ascii=False), encoding="utf-8")
             os.replace(tmp, self.sets_path)
         except (OSError, ValueError) as e:
-            messagebox.showerror("AutoOpenTof Live Viewer", f"Could not save the peak sets in\n"
+            messagebox.showerror("OpenTof-NRT Live Viewer", f"Could not save the peak sets in\n"
                                  f"{self.sets_path}\n\n{e}", parent=self.root)
             return
         self.sets = sets
@@ -1444,7 +1444,7 @@ def main():
             if "data_inputs" not in yaml.safe_load(f):
                 raise ValueError("there is no data_inputs section in it")
     except (OSError, ValueError, TypeError, yaml.YAMLError) as e:
-        messagebox.showerror("AutoOpenTof Live Viewer", f"Not a usable configuration file:\n{config}\n\n{e}")
+        messagebox.showerror("OpenTof-NRT Live Viewer", f"Not a usable configuration file:\n{config}\n\n{e}")
         return
 
     LiveView(root, config, args.refresh)

@@ -1,5 +1,5 @@
 """
-Creates "AutoOpenTof Tutorial.html" in the main folder from docs/user-guide/automatic-processing.md
+Creates "OpenTof-NRT Tutorial.html" in the main folder from docs/user-guide/automatic-processing.md
 
     python docs/make_tutorial_html.py
 
@@ -20,7 +20,7 @@ import mistune
 DOCS = Path(__file__).resolve().parent
 TUTORIAL = DOCS / "user-guide" / "automatic-processing.md"
 RUNNER = DOCS / "user-guide" / "runner.md"
-OUTPUT = DOCS.parent / "AutoOpenTof Tutorial.html"
+OUTPUT = DOCS.parent / "OpenTof-NRT Tutorial.html"
 
 STYLE = """
 :root { color-scheme: light; }
@@ -133,7 +133,7 @@ def main():
         "<!DOCTYPE html>\n<!-- Made by docs/make_tutorial_html.py. Don't edit this file, edit "
         f'docs/user-guide/{TUTORIAL.name}. -->\n<html lang="en">\n<head>\n<meta charset="utf-8">\n'
         '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
-        f"<title>AutoOpenTof - {title}</title>\n<style>{STYLE}</style>\n</head>\n<body>\n{body}</body>\n</html>\n",
+        f"<title>{title}</title>\n<style>{STYLE}</style>\n</head>\n<body>\n{body}</body>\n</html>\n",
         encoding="utf-8")
     print(f"Created {OUTPUT} ({OUTPUT.stat().st_size / 1024:.0f} kB)")
 

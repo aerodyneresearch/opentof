@@ -46,9 +46,9 @@ options and the most important settings of the configuration file.
 
 ## Starting from a window
 `examples/start_panel.py` opens a small window to choose the options and to start the watcher and
-the viewer (see below) with a button.
+the viewer (see below) with a button. Together they are called OpenTof-NRT (near real time).
 
-**On Windows, double-click `Start AutoOpenTof.bat`** in the main opentof folder. No knowledge of Python
+**On Windows, double-click `Start OpenTof-NRT.bat`** in the main opentof folder. No knowledge of Python
 is needed:
 
 - The first time, it sets everything up in a folder named `.venv_panel` next to it. This takes a few
